@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ラッパーおみくじ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+        
+        :root {
+            --primary: #ef4444;
+            --secondary: #1e293b;
+        }
+        
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+            min-height: 100vh;
+        }
+        
+        .omikuji-wrapper {
+            perspective: 1000px;
+        }
+        
+        .omikuji-card {
+            transform-style: preserve-3d;
+            transition: all 0.6s ease;
+        }
+        
+        .omikuji-card.flipped {
+            transform: rotateY(180deg);
+        }
+        
+        .omikuji-front, .omikuji-back {
+            backface-visibility: hidden;
+        }
+        
+        .omikuji-back {
+            transform: rotateY(180deg);
+        }
+        
+        .flip-button {
+            transition: all 0.3s ease;
+        }
+        
+        .flip-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        
+        .shaking {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        
+        .result-title {
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4">
+    <div class="max-w-2xl w-full">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-extrabold mb-2">
+                <span class="result-title">ラッパーおみくじ</span>
+            </h1>
+            <p class="text-gray-600 text-lg">ボタンを押して日本のMCバトルラッパーを抽選!</p>
+        </header>
+        
+        <div class="omikuji-wrapper mb-8">
+            <div class="omikuji-card relative w-64 h-96 mx-auto">
+                <div class="omikuji-front absolute inset-0 bg-gradient-to-b from-red-500 to-red-700 rounded-lg shadow-xl flex flex-col items-center justify-center p-6 border-4 border-white transform">
+                    <img src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/e3cd44a6-3c16-4bdc-8276-23675176b4bf.png" alt="Traditional Japanese omikuji (fortune slip) with red string against wooden texture background" class="w-40 h-40 object-contain mb-4 rounded-full border-4 border-white">
+                    <h2 class="text-white text-xl font-bold mb-2">ラッパーを占う</h2>
+                    <p class="text-white text-center text-sm">ボタンを押して今日のラッパーを引き当てよう</p>
+                </div>
+                
+                <div class="omikuji-back absolute inset-0 bg-gradient-to-b from-gray-800 to-gray-900 rounded-lg shadow-xl flex flex-col items-center justify-between p-6 border-4 border-white transform overflow-hidden">
+                    <div class="w-full text-center">
+                        <h2 class="text-white text-xl font-bold mb-2 result-message">今日のラッパーは...</h2>
+                        <div id="rapper-result" class="text-white text-2xl md:text-3xl font-extrabold mb-4 tracking-wide rapper-name">
+                            （結果がここに表示されます）
+                        </div>
+                        <div id="rapper-image" class="w-40 h-40 mx-auto mb-4 rounded-full border-4 border-white overflow-hidden bg-gray-700">
+                            <img src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/eaf0c927-02b1-404f-83e7-82b5c86044c9.png" alt="placeholder for rapper image" class="w-full h-full object-cover">
+                        </div>
+                        <div id="rapper-info" class="text-white text-sm">
+                            （詳細情報がここに表示されます）
+                        </div>
+                    </div>
+                    <div class="w-full">
+                        <div class="text-xs text-gray-400 text-center mb-2">※実在の人物、団体とは関係ありません</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="text-center">
+            <button id="omikuji-button" class="flip-button bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transform transition-all duration-300">
+                おみくじを引く
+            </button>
+        </div>
+    </div>
+    
+    <div id="history" class="mt-12 max-w-2xl w-full hidden">
+        <h2 class="text-2xl font-bold mb-4 text-gray-800">これまでに引いたラッパー</h2>
+        <div id="history-list" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+    </div>
+
+    <script>
+        const rapperDatabase = [
+            {
+                name: "般若",
+                image: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/740db393-a54e-469d-b95f-0deb4ef8022f.png",
+                alt: "Japanese rapper Han'nya wearing traditional tattoos and serious expression",
+                info: "1990年3月11日生まれ。複数のMCバトル大会で活躍。独特のフロウと圧倒的なパフォーマンスで知られる。"
+            },
+            {
+                name: "鎮座DOPENESS",
+                image: "https://placehold.co/160x160",
+                alt: "Stylish rapper Chinnza Dopeness with fashionable streetwear and sunglasses",
+                info: "1988年4月4日生まれ。『フリースタイルダンジョン』など多数のラップバトル番組に出場。多彩な才能の持ち主。"
+            },
+            {
+                name: "ZORN",
+                image: "https://placehold.co/160x160",
+                alt: "ZORN the rapper with intense gaze and hip-hop style clothing",
+                info: "ライムスターのメンバー。2000年代前半のバトルシーンで活躍し、数多くの伝説的バトルを残した。"
+            },
+            {
+                name: "ANARCHY",
+                image: "https://placehold.co/160x160",
+                alt: "ANARCHY rapper with mic in hand performing on stage",
+                info: "1988年9月28日生まれ。『R-指定』としても知られる。UGM等のバトルイベントで圧倒的存在感を発揮。"
+            },
+            {
+                name: "DOTAMA",
+                image: "https://placehold.co/160x160",
+                alt: "DOTAMA the rapper smiling with mic and hat",
+                info: "1985年5月27日生まれ。『キングオブキングズ』優勝経験あり。独特のユーモアセンスが特徴的。"
+            },
+            {
+                name: "晋平太",
+                image: "https://placehold.co/160x160",
+                alt: "Rapper Shimpeita with serious expression and mic grip",
+                info: "1980年3月14日生まれ。日本のバトルラップの先駆者。『BUDDHA BRAND』のメンバーでもある。"
+            },
+            {
+                name: "MOROHA",
+                image: "https://placehold.co/160x160",
+                alt: "MOROHA rap duo performing together on stage",
+                info: "デュオグループだが、メンバーのKダブシャインは複数のバトル大会で優勝経験あり。詩的なラップが特徴。"
+            },
+            {
+                name: "呂布CAROL",
+                image: "https://placehold.co/160x160",
+                alt: "Rapper Ryofu Carol with energetic performance pose",
+                info: "1992年1月6日生まれ。フリースタイルラップの技術に長け、若手ラッパーからの支持も厚い。"
+            },
+            {
+                name: "黄猿",
+                image: "https://placehold.co/160x160",
+                alt: "Rapper Yellow Gangsta with mic and gold chain jewelry",
+                info: "1993年11月27日生まれ。『キングオブキングズ』で活躍。癖のあるフロウとインパクトのあるリリックが特徴。"
+            },
+            {
+                name: "MC☆ニガリa.k.a赤い彗星",
+                image: "https://placehold.co/160x160",
+                alt: "MC Nigari in red outfit posing dramatically as the red comet",
+                info: "1989年12月30日生まれ。派手な衣装とパフォーマンスで知られるエンターテイナー系ラッパーの代表格。"
+            }
+        ];
+        
+        const omikujiButton = document.getElementById('omikuji-button');
+        const omikujiCard = document.querySelector('.omikuji-card');
+        const rapperResult = document.getElementById('rapper-result');
+        const rapperImage = document.getElementById('rapper-image').querySelector('img');
+        const rapperInfo = document.getElementById('rapper-info');
+        const historySection = document.getElementById('history');
+        const historyList = document.getElementById('history-list');
+        
+        let drawnRappers = [];
+        
+        omikujiButton.addEventListener('click', drawOmikuji);
+        
+        function drawOmikuji() {
+            // ボタンを無効化
+            omikujiButton.disabled = true;
+            omikujiButton.classList.add('opacity-50');
+            
+            // シャッフルアニメーション
+            omikujiCard.classList.add('shaking');
+            
+            setTimeout(() => {
+                omikujiCard.classList.remove('shaking');
+                
+                // ランダムにラッパーを選択
+                const randomIndex = Math.floor(Math.random() * rapperDatabase.length);
+                const selectedRapper = rapperDatabase[randomIndex];
+                
+                // 結果を表示
+                rapperResult.textContent = selectedRapper.name;
+                rapperImage.src = selectedRapper.image;
+                rapperImage.alt = selectedRapper.alt;
+                rapperInfo.textContent = selectedRapper.info;
+                
+                // カードをめくる
+                setTimeout(() => {
+                    omikujiCard.classList.add('flipped');
+                    
+                    // 履歴に追加
+                    if (!drawnRappers.some(r => r.name === selectedRapper.name)) {
+                        drawnRappers.push(selectedRapper);
+                        updateHistory();
+                    }
+                    
+                    // 3秒後にボタンを再有効化
+                    setTimeout(() => {
+                        omikujiButton.disabled = false;
+                        omikujiButton.classList.remove('opacity-50');
+                    }, 3000);
+                }, 500);
+            }, 1000);
+        }
+        
+        function updateHistory() {
+            if (drawnRappers.length > 0) {
+                historySection.classList.remove('hidden');
+                historyList.innerHTML = '';
+                
+                drawnRappers.forEach(rapper => {
+                    const historyItem = document.createElement('div');
+                    historyItem.className = 'bg-white rounded-lg shadow p-4 flex items-center';
+                    historyItem.innerHTML = `
+                        <img src="${rapper.image}" alt="${rapper.alt}" class="w-16 h-16 rounded-full object-cover mr-4 border-2 border-gray-200">
+                        <div>
+                            <h3 class="font-bold text-gray-800">${rapper.name}</h3>
+                            <p class="text-sm text-gray-600">${rapper.info}</p>
+                        </div>
+                    `;
+                    historyList.appendChild(historyItem);
+                });
+            }
+        }
+        
+        // 初期表示時に履歴を空にする
+        updateHistory();
+    </script>
+</body>
+</html>
+
